@@ -1,5 +1,8 @@
 # spectraldesign
 
+[![DOI](https://zenodo.org/badge/1119008077.svg)](https://doi.org/10.5281/zenodo.20172844)
+[![arXiv](https://img.shields.io/badge/arXiv-2605.27837-b31b1b.svg)](https://arxiv.org/abs/2605.27837)
+
 `spectraldesign` implements the algorithms in
 [Optimal Spectral Design with Prior Information](https://arxiv.org/abs/2605.27837)
 by Anton J. Kleywegt, Johannes Milz, Mohit Singh, and Weijun Xie (2026).
