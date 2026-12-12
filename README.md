@@ -118,6 +118,9 @@ python scripts/design_illustrations.py --figure 1
 python scripts/design_illustrations.py --figure 2
 ```
 
+The script uses LaTeX when it can render both PDF and PNG files. Otherwise,
+Matplotlib uses its built-in Computer Modern fonts for the math labels.
+
 The [output folder](output/design_illustrations/) contains the PDF and PNG files.
 
 - [Figure 1](output/design_illustrations/figure-1.pdf) compares the three choices of effort for `k = 1, 2, 3`.

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import argparse
-from functools import partial
+import shutil
+import warnings
+from functools import lru_cache, partial
+from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
+from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 
 from spectraldesign import compute_spectral_design_auto
@@ -34,6 +38,22 @@ RING = {
 DIAMOND = {"marker": "D", "color": "tab:purple", "markersize": 8}
 
 
+@lru_cache(maxsize=1)
+def _latex_available() -> bool:
+    """Check that Matplotlib can typeset the labels for both output formats."""
+    if shutil.which("latex") is None:
+        return False
+    probe = Figure(figsize=(1, 0.4))
+    probe.text(0.1, 0.3, r"$\rho = 1$", usetex=True)
+    try:
+        for ext in ("pdf", "png"):
+            probe.savefig(BytesIO(), format=ext, dpi=300)
+    except (OSError, RuntimeError):
+        warnings.warn("LaTeX rendering failed. Using Matplotlib's Mathtext.", stacklevel=2)
+        return False
+    return True
+
+
 def _figure(rows: int = 1) -> tuple[Figure, np.ndarray]:
     """Use the same three square panels in each row, with space for a legend above."""
     height = rows * ROW_HEIGHT + (rows - 1) * ROW_GAP
@@ -52,6 +72,10 @@ def _figure(rows: int = 1) -> tuple[Figure, np.ndarray]:
 
 def _save(fig: Figure, name: str, bbox: Bbox | None = None) -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    use_tex = _latex_available()
+    for label in fig.findobj(Text):
+        label.set_usetex(use_tex)
+        label.set_math_fontfamily("cm")
     for ext in ("pdf", "png"):
         fig.savefig(OUTPUT_DIR / f"{name}.{ext}", dpi=300, bbox_inches=bbox)
 
@@ -62,7 +86,7 @@ def _panel(ax, prior: np.ndarray, k: int, limit: float) -> Line2D:
     ax.axhline(0, color="gray", linewidth=0.5)
     ax.axvline(0, color="gray", linewidth=0.5)
     ax.set(aspect="equal", xlim=(-limit, limit), ylim=(-limit, limit), xticks=[], yticks=[])
-    ax.text(0.98, 0.98, f"(k = {k})", transform=ax.transAxes, ha="right", va="top")
+    ax.text(0.98, 0.98, f"$(k = {k})$", transform=ax.transAxes, ha="right", va="top")
     (handle,) = ax.plot(*prior, ls="none", zorder=1, label="Prior design points", **PRIOR)
     return handle
 
@@ -76,7 +100,7 @@ def _design(ax, X: np.ndarray, label: str, style: dict, *, counts: bool = True) 
             # At k = 1 the three designs lie on one axis. Align their labels below it.
             direction = np.array([0, 1]) if X.shape[1] == 1 else point / np.linalg.norm(point)
             ax.annotate(
-                str(n),
+                f"${n}$",
                 point,
                 xytext=tuple(-17.5 * direction),
                 textcoords="offset points",
@@ -117,8 +141,8 @@ def plot_criteria() -> None:
 
         prior = _panel(ax, U, k, limit=1.08)
         blue = _design(ax, common, r"Non-increasing Schur-convex $f$", BLUE)
-        ring = _design(ax, condition, "K-optimal", RING, counts=k == 1)
-        diamond = _design(ax, penalized, rf"A + trace ($\rho = {rho:g}$)", DIAMOND)
+        ring = _design(ax, condition, "$K$-optimal", RING, counts=k == 1)
+        diamond = _design(ax, penalized, rf"$A$ + trace $(\rho = {rho:g})$", DIAMOND)
 
     heading = Line2D([], [], ls="none", label="Design points (Algorithm 1)")
     fig.legend(
