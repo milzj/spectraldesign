@@ -1,18 +1,23 @@
 import os
+
 os.environ["MPLBACKEND"] = "Agg"
 
-import math
 import zipfile
 from pathlib import Path
 
-import numpy as np
 import matplotlib
+import numpy as np
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
-
-BASE_OUT = Path(__file__).resolve().parents[1] / "output" / "design_illustrations" / "common_optimal_design_sets_D_objective"
+BASE_OUT = (
+    Path(__file__).resolve().parents[1]
+    / "output"
+    / "design_illustrations"
+    / "common_optimal_design_sets_D_objective"
+)
 BASE_OUT.mkdir(parents=True, exist_ok=True)
 
 
@@ -74,22 +79,14 @@ def sample_common_designs_2d(
         psi = float(np.angle(residual))
         eta = float(np.arccos(abs_residual / 2.0))
 
-        phis = np.concatenate(
-            [free_phis, np.array([psi + eta, psi - eta])]
-        )
+        phis = np.concatenate([free_phis, np.array([psi + eta, psi - eta])])
         thetas = 0.5 * phis
 
-        X = np.column_stack(
-            [np.cos(theta) * u1 + np.sin(theta) * u2
-             for theta in thetas]
-        )
+        X = np.column_stack([np.cos(theta) * u1 + np.sin(theta) * u2 for theta in thetas])
         designs.append(X)
 
     if len(designs) < n_samples:
-        raise RuntimeError(
-            f"Only sampled {len(designs)} designs for k={k}; "
-            f"requested {n_samples}."
-        )
+        raise RuntimeError(f"Only sampled {len(designs)} designs for k={k}; requested {n_samples}.")
 
     return designs, delta, u1, u2
 
@@ -158,8 +155,7 @@ def draw_design(
     unique, counts = np.unique(rounded, axis=0, return_counts=True)
     for point, count in zip(unique, counts):
         if count > 1:
-            ax.text(point[0] + 0.025, point[1] + 0.025, str(count),
-                    fontsize=8)
+            ax.text(point[0] + 0.025, point[1] + 0.025, str(count), fontsize=8)
 
     stacked = np.hstack([X0, X])
     lim = max(1.08, 1.08 * float(np.max(np.linalg.norm(stacked, axis=0))))
@@ -204,17 +200,14 @@ def generate_case(
 
         for j, X in enumerate(designs, start=1):
             fro_err, norm_err, f_val = check_design(X0, X)
-            all_records.append(
-                (case_name, k, j, delta, f_val, fro_err, norm_err)
-            )
+            all_records.append((case_name, k, j, delta, f_val, fro_err, norm_err))
 
             fig, ax = plt.subplots(figsize=(3.7, 3.7))
             draw_design(ax, X0, X, u1, u2, delta, k, j, case_name)
             fig.tight_layout()
 
             stem = f"{case_name}_k_{k:02d}_sample_{j:02d}_D_objective"
-            fig.savefig(png_dir / f"{stem}.png", dpi=300,
-                        bbox_inches="tight")
+            fig.savefig(png_dir / f"{stem}.png", dpi=300, bbox_inches="tight")
             fig.savefig(pdf_dir / f"{stem}.pdf", bbox_inches="tight")
             plt.close(fig)
 
@@ -241,11 +234,9 @@ def generate_case(
 
         for col, X in enumerate(designs):
             ax = axes[row, col]
-            draw_design(ax, X0, X, u1, u2, delta, k, col + 1,
-                        case_name)
+            draw_design(ax, X0, X, u1, u2, delta, k, col + 1, case_name)
             ax.set_title(
-                f"k={k}, s={col + 1}\n"
-                f"D={d_objective_value(prior_matrix(X0), X):.4f}",
+                f"k={k}, s={col + 1}\nD={d_objective_value(prior_matrix(X0), X):.4f}",
                 fontsize=6.5,
             )
 
@@ -275,10 +266,7 @@ def generate_case(
     diag_csv = case_dir / f"{case_name}_diagnostics_D_objective.csv"
 
     with open(diag_csv, "w", encoding="utf-8") as f:
-        f.write(
-            "case,k,sample,Delta,D_objective,"
-            "frobenius_error,column_norm_error\n"
-        )
+        f.write("case,k,sample,Delta,D_objective,frobenius_error,column_norm_error\n")
         for row in all_records:
             f.write(
                 f"{row[0]},{row[1]},{row[2]},{row[3]:.16g},"
