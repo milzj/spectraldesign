@@ -9,9 +9,6 @@ by Anton J. Kleywegt, Johannes Milz, Mohit Singh, and Weijun Xie (2026).
 It chooses `k` vectors in the Euclidean unit ball to optimize the spectrum of
 the updated information matrix `M = A + X @ X.T`, where `A` is the prior.
 
-[Software archive on Zenodo](https://doi.org/10.5281/zenodo.20172844) ·
-[Archived version 3](https://doi.org/10.5281/zenodo.20347229)
-
 ## Install and compute a design
 
 From the root of a [source checkout](https://github.com/milzj/spectraldesign),
