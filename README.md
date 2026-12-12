@@ -118,12 +118,13 @@ python scripts/design_illustrations.py --figure 1
 python scripts/design_illustrations.py --figure 2
 ```
 
-The script writes PDFs and PNGs to `output/design_illustrations/`.
+The [output folder](output/design_illustrations/) contains the PDF and PNG files.
 
-- `figure-1` compares the three choices of effort for `k = 1, 2, 3`.
-- `figure-2` compares Algorithms 1 and 2 for `k = 5` with zero, one and two
-  prior points. The script also saves the rows as `figure-2-algorithm-1`
-  and `figure-2-algorithm-2`.
+- [Figure 1](output/design_illustrations/figure-1.pdf) compares the three choices of effort for `k = 1, 2, 3`.
+- [Figure 2](output/design_illustrations/figure-2.pdf) compares Algorithms 1 and 2
+  for `k = 5` with zero, one and two prior points. The rows are also available
+  separately for [Algorithm 1](output/design_illustrations/figure-2-algorithm-1.pdf)
+  and [Algorithm 2](output/design_illustrations/figure-2-algorithm-2.pdf).
 
 ## Run the tests
 
