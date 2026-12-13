@@ -9,18 +9,17 @@ from __future__ import annotations
 
 import argparse
 import csv
-from dataclasses import dataclass
 import datetime
 import gc
-from pathlib import Path
 import statistics
 import time
+from dataclasses import dataclass
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 import spectraldesign
-
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -53,9 +52,7 @@ def _format_latex_significant(value: float, sig_figs: int = 3) -> str:
     return f"{mantissa}\\times 10^{{{exp_int}}}"
 
 
-def plot_results(
-    rows: list[BenchmarkRow], output_path: Path, fit_min_dimension: int
-) -> None:
+def plot_results(rows: list[BenchmarkRow], output_path: Path, fit_min_dimension: int) -> None:
     """Save a log-log runtime plot as a function of d."""
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -98,7 +95,7 @@ def plot_results(
             color="tab:orange",
             label=(
                 f"LS fit (d >= {fit_min_dimension}): "
-                fr"${rate_ltx}\, d^{{{slope_ltx}}}$"
+                rf"${rate_ltx}\, d^{{{slope_ltx}}}$"
             ),
         )
 
@@ -121,7 +118,7 @@ def sample_random_points(d: int, count: int, rng: np.random.Generator) -> np.nda
     """Sample random columns in the unit Euclidean ball."""
 
     points = rng.standard_normal((d, count))
-    return points 
+    return points
 
 
 def benchmark_dimension(
@@ -183,7 +180,7 @@ def parse_args() -> argparse.Namespace:
         "--dimensions",
         type=int,
         nargs="+",
-        default=[2 ** i for i in range(1, 13)],
+        default=[2**i for i in range(1, 13)],
         help="Dimensions d to benchmark.",
     )
     parser.add_argument(
@@ -207,7 +204,10 @@ def parse_args() -> argparse.Namespace:
         "--plot-path",
         type=Path,
         default=None,
-        help="Where to save the runtime plot. If not provided, a timestamped file will be created in output/.",
+        help=(
+            "Where to save the runtime plot. If not provided, a timestamped file "
+            "will be created in output/."
+        ),
     )
     parser.add_argument(
         "--fit-min-dimension",
@@ -224,7 +224,9 @@ def main() -> None:
 
     if args.plot_path is None:
         timestamp = datetime.datetime.now().strftime("%d_%m_%Y_%H%M%S")
-        args.plot_path = PROJECT_ROOT / "output" / "runtime_analysis" / f"runtime_vs_d_{timestamp}.pdf"
+        args.plot_path = (
+            PROJECT_ROOT / "output" / "runtime_analysis" / f"runtime_vs_d_{timestamp}.pdf"
+        )
 
     rows = [
         benchmark_dimension(d=d, repeats=args.repeats, rng=rng, validate=args.validate)
@@ -236,13 +238,31 @@ def main() -> None:
     csv_path = args.plot_path.with_suffix(".csv")
     with open(csv_path, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["d", "prior_points", "computed_points", "mean_seconds", "std_seconds", "min_seconds", "max_seconds"])
+        writer.writerow(
+            [
+                "d",
+                "prior_points",
+                "computed_points",
+                "mean_seconds",
+                "std_seconds",
+                "min_seconds",
+                "max_seconds",
+            ]
+        )
         for r in rows:
-            writer.writerow([r.d, r.prior_points, r.computed_points, r.mean_seconds, r.std_seconds, r.min_seconds, r.max_seconds])
+            writer.writerow(
+                [
+                    r.d,
+                    r.prior_points,
+                    r.computed_points,
+                    r.mean_seconds,
+                    r.std_seconds,
+                    r.min_seconds,
+                    r.max_seconds,
+                ]
+            )
 
-    print(
-        "d prior_points computed_points mean_seconds std_seconds min_seconds max_seconds"
-    )
+    print("d prior_points computed_points mean_seconds std_seconds min_seconds max_seconds")
     for row in rows:
         print(
             f"{row.d} {row.prior_points} {row.computed_points} "

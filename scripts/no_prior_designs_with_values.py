@@ -19,7 +19,6 @@ from spectraldesign import (
     compute_spectral_design_no_prior,
 )
 
-
 OUTPUT_DIR = (
     Path(__file__).resolve().parents[1]
     / "output"
@@ -60,10 +59,14 @@ def _label_counts(ax: plt.Axes, counts, radius: float = 0.84) -> None:
             scale = min(1.0, radius / norm)
             tx, ty = x1 * scale, x2 * scale
         ax.text(
-            tx, ty, str(count),
-            ha="center", va="center",
-            fontsize=11, color="k",
-            bbox=dict(facecolor="white", edgecolor="none", boxstyle="round,pad=0.08"),
+            tx,
+            ty,
+            str(count),
+            ha="center",
+            va="center",
+            fontsize=11,
+            color="k",
+            bbox={"facecolor": "white", "edgecolor": "none", "boxstyle": "round,pad=0.08"},
         )
 
 
@@ -80,15 +83,12 @@ def _format_axis(ax: plt.Axes, title: str, limit: float) -> None:
 
 
 def _annotate_k(ax: plt.Axes, k: int) -> None:
-    ax.text(0.98, 0.98, f"(k = {k})", transform=ax.transAxes, ha="right", va="top",
-            fontsize=10)
+    ax.text(0.98, 0.98, f"(k = {k})", transform=ax.transAxes, ha="right", va="top", fontsize=10)
 
 
 def _save_figure(fig: plt.Figure, base_path: Path) -> None:
-    fig.savefig(base_path.with_suffix(".png"), dpi=300,
-                bbox_inches="tight", pad_inches=0.03)
-    fig.savefig(base_path.with_suffix(".pdf"), dpi=300,
-                bbox_inches="tight", pad_inches=0.03)
+    fig.savefig(base_path.with_suffix(".png"), dpi=300, bbox_inches="tight", pad_inches=0.03)
+    fig.savefig(base_path.with_suffix(".pdf"), dpi=300, bbox_inches="tight", pad_inches=0.03)
 
 
 def _plot_design(ax: plt.Axes, X: np.ndarray, color: str, k: int, label: str) -> None:
@@ -122,8 +122,7 @@ def main(ks=(3, 5, 16)) -> None:
         _save_figure(single_fig, OUTPUT_DIR / f"no_prior_with_values_k_{k}")
         plt.close(single_fig)
 
-    fig.suptitle("No-prior designs: closed-form vs. algorithmic (with A-optimal F*)",
-                 fontsize=13)
+    fig.suptitle("No-prior designs: closed-form vs. algorithmic (with A-optimal F*)", fontsize=13)
     fig.tight_layout()
     _save_figure(fig, OUTPUT_DIR / "no_prior_with_values_grid")
     plt.close(fig)

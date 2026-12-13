@@ -1,31 +1,17 @@
-r"""Eigenvalue allocation utilities to compute \(c^*\), \(\beta^*\), and \(\beta'\).
-
-This module implements the allocation described in the accompanying notes:
-
-* Given a sorted eigenvalue vector ``t`` and budget ``k``, build caps ``u``
-  using \(\hat d = \min\{d, k\}\).
-* Find the unique level ``c`` such that the projected increments ``beta(c)``
-  satisfy ``sum(beta(c)) = k``.
-* Form ``beta_star = beta(c_star)`` and the sparse ``beta_prime`` that is
-  permutation-equivalent to ``beta_star`` with support size at most ``\hat d``.
-
-The routine follows the usual level-filling intuition: raise the smallest
-eigenvalues to a common level ``c`` while respecting individual caps ``u``.
-"""
+"""Water filling at fixed effort for the spectral design problem."""
 
 from __future__ import annotations
 
 import math
-from bisect import bisect_right
 from dataclasses import dataclass
-from typing import Iterable
+from numbers import Integral, Real
 
 import numpy as np
 
 
 @dataclass(frozen=True)
 class AllocationSolution:
-    """Container for the allocation solution."""
+    """The relaxed and rank-feasible allocations, and the A-value at this effort."""
 
     c_star: float
     beta_star: np.ndarray
@@ -33,109 +19,92 @@ class AllocationSolution:
     caps: np.ndarray
     relaxation_optimal_value: float
 
+
+def _psd_eigenvalues(t: np.ndarray) -> np.ndarray:
+    """Clip roundoff-negative eigenvalues while preserving positive eigenvalues."""
+    cutoff = len(t) * np.finfo(float).eps * np.max(np.abs(t))
+    if t[0] < -cutoff:
+        raise ValueError("The prior matrix must be positive semidefinite")
+    return np.maximum(t, 0.0)
+
+
 def _build_caps(t: np.ndarray, hat_d: int) -> np.ndarray:
-    """Construct the cap vector ``u`` as defined in the relaxation."""
+    """The upper bound on updated eigenvalue j is t[j + hat_d] when present."""
+    return np.concatenate((t[hat_d:], np.full(hat_d, np.inf)))
 
-    d = len(t)
-    return np.array([t[j + hat_d] if j < d - hat_d else math.inf for j in range(d)])
 
-def _beta_for_c(t: np.ndarray, caps: np.ndarray, c: float) -> np.ndarray:
-    """Evaluate ``beta(c)``: projection of ``c 1`` onto ``[t, u] - t``."""
+def _water_level(t: np.ndarray, effort: float) -> float:
+    """Raise the lowest eigenvalues, stopping when the effort is exhausted.
 
-    return np.clip(c, t, caps) - t
+    The capped sum telescopes to sum(max(c - t[j], 0)) over the first
+    min(d, k) entries. Only those entries are passed here.
+    """
+    for j in range(1, len(t)):
+        gap = float(t[j] - t[j - 1])
+        if effort / j <= gap:
+            return float(t[j - 1]) + effort / j
+        effort -= j * gap
+    return float(t[-1]) + effort / len(t)
 
-def _sum_beta(t: np.ndarray, caps: np.ndarray, c: float) -> float:
-    """Sum the allocation increments for a given level ``c``."""
-
-    return np.sum(_beta_for_c(t, caps, c))
-
-def _find_c_star(t: np.ndarray, caps: np.ndarray, k: int, hat_d: int, tol: float = 1e-13) -> float:
-    """Locate the unique level ``c`` such that ``sum(beta(c)) = k``."""
-
-    if k <= 0:
-        return t[0]
-
-    infinite_capacity = np.any(np.isinf(caps))
-    finite_mask = np.isfinite(caps)
-    max_possible = float(np.sum(np.maximum(0.0, caps[finite_mask] - t[finite_mask])))
-    if not infinite_capacity and max_possible  < k:
-        raise ValueError("Infeasible budget: caps cannot accommodate requested mass k")
-
-    low = float(t[0])
-    high = max(float(t[-1]), low + k)
-
-    # Grow the upper bound until the budget is reachable.
-    for _ in range(64):
-        if _sum_beta(t, caps, high) >= k:
-            break
-        high = high * 2.0 if high > 0 else 1.0
-    else:
-        raise RuntimeError("Failed to bracket c_star for allocation search")
-
-    for _ in range(100):
-        mid = 0.5 * (low + high)
-        total = _sum_beta(t, caps, mid)
-        if abs(total - k) <= tol:
-            return mid
-        if total < k:
-            low = mid
-        else:
-            high = mid
-    return high
-
-def _beta_prime(t: np.ndarray, caps: np.ndarray, c_star: float, hat_d: int) -> np.ndarray:
-    """Construct the sparse ``beta'`` that is permutation-equivalent to ``beta_star``."""
-
-    d = len(t)
-    overline_d = bisect_right(t, c_star)
-    s_greater = sum(1 for j in range(overline_d) if caps[j] > c_star)
-    s_greater = min(s_greater, hat_d)
-    beta_prime = np.zeros(d, dtype=float)
-    if s_greater > 0:
-        beta_prime[:s_greater] = np.maximum(0.0, c_star - t[:s_greater])
-    return beta_prime
 
 def _compute_relaxation_optimal_value(t: np.ndarray, beta: np.ndarray) -> float:
-    """Compute the optimal value of Rel-Gen for f(x) = sum 1/x_i.
+    """Evaluate the trace of the inverse, with infinite cost at singularity."""
+    spectrum = t + beta
+    if np.any(spectrum <= 0):
+        return math.inf
+    return float(np.sum(1.0 / spectrum))
 
-    Parameters
-    ----------
-    t:
-        Eigenvalue vector (sorted, nondecreasing).
-    alloc:
-        Allocation solution from compute_optimal_betas.
 
-    Returns
-    -------
-    float
-        The optimal objective: sum_i 1/(t_i + beta_star_i).
+def compute_optimal_betas(
+    t: np.ndarray, k: int, tol: float = 1e-12, *, effort: float | None = None
+) -> AllocationSolution:
+    """Allocate effort s among sorted prior eigenvalues t for k design vectors.
+
+    By default s = k. The rank bound and caps depend on k even for fractional
+    s. The updated spectra t + beta_star and t + beta_prime agree up to order.
+    Only beta_prime is used to construct the design vectors.
     """
-    return np.sum(1.0 / (t + beta))
-
-def compute_optimal_betas(t: np.array, k: int, tol: float = 1e-12) -> AllocationSolution:
-    """Compute ``c^*``, ``beta^*``, and ``beta'`` for the relaxation (Rel-Gen)."""
-
+    if np.iscomplexobj(t):
+        raise ValueError("Eigenvalues must be real")
+    t = np.asarray(t, dtype=float)
     if t.size == 0:
         raise ValueError("Input eigenvalue vector 't' must be non-empty")
-
-    if any(t[i] > t[i + 1] for i in range(len(t) - 1)):
+    if t.ndim != 1 or not np.all(np.isfinite(t)):
+        raise ValueError("Eigenvalues must be a finite 1D vector")
+    if np.any(t[:-1] > t[1:]):
         raise ValueError("Eigenvalues must be provided in nondecreasing order")
+    t = _psd_eigenvalues(t)
+    if not isinstance(k, Integral) or isinstance(k, bool) or k < 0:
+        raise ValueError("Budget k must be a non-negative integer")
+    if not math.isfinite(tol) or tol <= 0:
+        raise ValueError("tol must be positive and finite")
+    if effort is None:
+        effort = k
+    if isinstance(effort, bool) or not isinstance(effort, Real) or not 0 <= effort <= k:
+        raise ValueError("The optimal effort must be a finite real number in [0, k]")
+    s = float(effort)
+    hat_d = min(len(t), int(k))
 
-    if k < 0:
-        raise ValueError("Budget k must be non-negative")
+    # Subtract the baseline before filling so a large common prior does not
+    # erase small increments when subtracting t from the final level.
+    shifted = t - t[0]
+    level = _water_level(shifted[:hat_d], s) if s else 0.0
+    beta_star = np.clip(level, shifted, _build_caps(shifted, hat_d)) - shifted
+    beta_prime = np.zeros_like(t)
+    beta_prime[:hat_d] = np.maximum(0.0, level - shifted[:hat_d])
 
-    d = len(t)
-    hat_d = min(d, k)
+    # A prior eigenvalue at exactly the water level can round just below it.
+    # An extra positive increment would change the rank test in Algorithm 2.
+    beta_prime[beta_prime <= 8 * np.finfo(float).eps * s] = 0.0
 
-    caps = _build_caps(t, hat_d)
-    c_star = _find_c_star(t, caps, k, hat_d, tol)
-    assert np.abs(_sum_beta(t, caps, c_star) - k) <= tol
-    beta_star = _beta_for_c(t, caps, c_star)
-    beta_prime = _beta_prime(t, caps, c_star, hat_d)
-    relaxation_optimal_value = _compute_relaxation_optimal_value(t, beta_star)
+    for beta in (beta_star, beta_prime):
+        if not math.isclose(float(beta.sum()), s, abs_tol=tol, rel_tol=tol):
+            raise RuntimeError("Water filling failed to match the requested effort")
 
-    return AllocationSolution(c_star=c_star, beta_star=beta_star, 
-                              beta_prime=beta_prime, caps=caps, 
-                              relaxation_optimal_value=relaxation_optimal_value)
-
-
+    return AllocationSolution(
+        c_star=float(t[0] + level),
+        beta_star=beta_star,
+        beta_prime=beta_prime,
+        caps=_build_caps(t, hat_d),
+        relaxation_optimal_value=_compute_relaxation_optimal_value(t, beta_star),
+    )
