@@ -140,7 +140,7 @@ def plot_criteria() -> None:
             np.testing.assert_allclose(condition, common, atol=1e-10)
 
         prior = _panel(ax, U, k, limit=1.08)
-        blue = _design(ax, common, r"Non-increasing Schur-convex $f$", BLUE)
+        blue = _design(ax, common, r"non-increasing, Schur-convex $f$", BLUE)
         ring = _design(ax, condition, "$K$-optimal", RING, counts=k == 1)
         diamond = _design(ax, penalized, rf"$A$ + trace $(\rho = {rho:g})$", DIAMOND)
 
