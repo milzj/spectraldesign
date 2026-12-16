@@ -146,15 +146,15 @@ def plot_criteria() -> None:
 
     heading = Line2D([], [], ls="none", label="Design points (Algorithm 1)")
     fig.legend(
-        handles=[heading, blue, ring, diamond, prior],
+        handles=[prior, heading, blue, ring, diamond],
         loc="center",
-        bbox_to_anchor=(0.49, 0.94),
+        bbox_to_anchor=(0.5, 0.94),
         ncol=5,
         frameon=False,
         fontsize=12,
         handlelength=1.12,
         handletextpad=0.35,
-        columnspacing=0.85,
+        columnspacing=0.85 if _latex_available() else 0.55,
     )
     _save(fig, "figure-1")
 
@@ -187,7 +187,7 @@ def plot_algorithms() -> None:
             blue = _design(ax, X, f"Design points (Algorithm {i + 1})", BLUE)
             if j == 0:
                 fig.legend(
-                    handles=[blue, prior],
+                    handles=[prior, blue],
                     loc="center",
                     bbox_to_anchor=(0.5, ax.get_position().y1 + 0.225 / fig.get_figheight()),
                     ncol=2,
